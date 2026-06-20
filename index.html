@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEEP Project: Data Writing</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  :root{--teal:#34b3aa;--yellow:#f4b740;--red:#e8503a;--purple:#7b5ea8;--ink:#1f2a44;--muted:#8a92a6;--line:#e3e7f0;--field:#f6f8fc;--field-line:#dfe5f0;--brand:#2f6bff;--brand-dark:#1f57e8;--bg:#eef2f9;}
+  *{box-sizing:border-box;} html,body{margin:0;padding:0;}
+  body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Segoe UI',Roboto,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#fff 0%,var(--bg) 60%);color:var(--ink);min-height:100vh;padding:32px 16px 64px;}
+
+  #screen-start{max-width:680px;margin:0 auto;display:flex;flex-direction:column;align-items:center;}
+  .logo{width:100%;margin:0 auto 26px;user-select:none;} .logo svg{width:100%;height:auto;display:block;}
+  .card{width:100%;background:#fff;border:1px solid var(--line);border-radius:20px;padding:30px 28px 32px;box-shadow:0 18px 40px -22px rgba(31,42,68,.35);}
+  .field{margin-bottom:20px;} .field label{display:block;font-size:15px;font-weight:700;margin:0 0 9px 2px;}
+  .input,select.input{width:100%;height:54px;padding:0 16px;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--field-line);border-radius:12px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s;font-family:inherit;-webkit-appearance:none;appearance:none;}
+  .input::placeholder{color:#aeb6c7;} .input:focus,select.input:focus{border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px rgba(47,107,255,.12);}
+  select.input{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a92a6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");background-repeat:no-repeat;background-position:right 16px center;padding-right:42px;}
+  .row{display:flex;gap:16px;} .row .field{flex:1;margin-bottom:20px;}
+  .start-btn{width:100%;height:62px;margin-top:8px;border:none;border-radius:14px;background:var(--brand);color:#fff;font-size:19px;font-weight:800;letter-spacing:.06em;cursor:pointer;transition:background .15s,transform .05s;box-shadow:0 12px 24px -10px rgba(47,107,255,.6);font-family:inherit;}
+  .start-btn:hover{background:var(--brand-dark);} .start-btn:active{transform:translateY(1px);}
+  .hint{text-align:center;margin-top:14px;font-size:13px;color:var(--muted);min-height:18px;} .hint.error{color:var(--red);font-weight:600;}
+
+  #screen-activity{display:none;max-width:1180px;margin:0 auto;}
+  .topbar{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 20px;box-shadow:0 12px 30px -20px rgba(31,42,68,.3);display:flex;gap:14px;align-items:center;margin-bottom:18px;}
+  .cap{flex:0 0 auto;width:48px;height:48px;border-radius:12px;background:#e7efff;display:flex;align-items:center;justify-content:center;}
+  .topbar-main{flex:1;min-width:0;} .pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;}
+  .pill{font-size:12.5px;font-weight:700;padding:4px 11px;border-radius:999px;background:#f1f4fa;color:#5b6478;} .pill.accent{background:#e7efff;color:var(--brand);}
+  .topbar-title{font-size:20px;font-weight:800;} .topbar-title .d{color:var(--teal);} .topbar-title .e1{color:var(--yellow);} .topbar-title .e2{color:var(--red);} .topbar-title .p{color:var(--purple);}
+
+  .layout{display:flex;gap:18px;align-items:flex-start;}
+  .sidebar{flex:0 0 96px;display:flex;flex-direction:column;gap:12px;}
+  .step{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:transform .12s,box-shadow .12s;font-family:inherit;}
+  .step:hover{transform:translateY(-2px);box-shadow:0 10px 20px -14px rgba(31,42,68,.4);}
+  .step .letter{font-size:24px;font-weight:900;color:#aeb6c7;} .step .sub{font-size:11px;font-weight:800;letter-spacing:.04em;color:#aeb6c7;}
+  .step.active{background:var(--brand);border-color:var(--brand);box-shadow:0 12px 22px -12px rgba(47,107,255,.7);} .step.active .letter,.step.active .sub{color:#fff;}
+  .main{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 26px 30px;box-shadow:0 12px 30px -20px rgba(31,42,68,.3);}
+
+  .stage-head{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+  .play{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:#e7efff;display:flex;align-items:center;justify-content:center;}
+  .stage-title{font-size:23px;font-weight:800;} .stage-title .sub{display:block;font-size:15px;font-weight:600;color:var(--muted);margin-top:3px;}
+
+  .question{display:flex;align-items:center;gap:16px;background:#f6f9ff;border:1.5px dashed #c9d8ff;border-radius:16px;padding:18px 22px;margin-bottom:22px;}
+  .qmark{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#ffd25e,#ff8a5c);display:flex;align-items:center;justify-content:center;color:#fff;font-size:30px;font-weight:900;box-shadow:0 8px 16px -6px rgba(255,138,92,.7);animation:bob 1.6s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-6px) rotate(4deg);}}
+  .q-text{font-size:21px;font-weight:800;line-height:1.3;} .q-sub{display:block;font-size:13.5px;font-weight:600;color:var(--muted);margin-top:4px;} .qred{color:#e8503a;}
+
+  .data-row{display:flex;gap:16px;flex-wrap:wrap;}
+  .data-btn{position:relative;flex:1 1 220px;min-width:200px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:3px solid #1f2a44;border-radius:999px;padding:12px 20px;cursor:pointer;transition:transform .12s,box-shadow .12s,background .12s;font-family:inherit;}
+  .data-btn:hover{transform:translateY(-2px);box-shadow:0 12px 22px -12px rgba(31,42,68,.5);}
+  .data-btn.active{background:#eef3ff;border-color:var(--brand);box-shadow:0 12px 22px -10px rgba(47,107,255,.5);}
+  .data-btn svg{display:block;}
+  .done-badge{display:none;position:absolute;top:-10px;right:-6px;width:28px;height:28px;border-radius:50%;background:#22b07d;color:#fff;font-size:16px;font-weight:900;align-items:center;justify-content:center;box-shadow:0 4px 10px -3px rgba(34,176,125,.8);}
+  .data-btn.done .done-badge{display:flex;}
+
+  .explore-btn{position:relative;flex:1 1 230px;min-width:210px;display:flex;align-items:center;gap:10px;background:#fff;border:3px solid #1f2a44;border-radius:999px;padding:12px 18px;cursor:pointer;font-family:inherit;transition:transform .12s,box-shadow .12s,background .12s;}
+  .explore-btn:hover{transform:translateY(-2px);box-shadow:0 12px 22px -12px rgba(31,42,68,.5);}
+  .explore-btn.active{background:#eef3ff;border-color:var(--brand);box-shadow:0 12px 22px -10px rgba(47,107,255,.5);}
+  .explore-btn .eb-icon,.explore-btn .eb-cursor{flex:0 0 auto;display:flex;}
+  .explore-btn .eb-text{flex:1;text-align:center;font-size:15px;font-weight:800;color:#1f2a44;line-height:1.2;}
+  .explore-btn .eb-text small{display:block;font-size:12px;font-weight:700;color:#5b6478;margin-top:2px;}
+  .example-row{margin-bottom:16px;} .explore-btn.example{flex:none;width:100%;} .explore-btn.example .eb-text{font-size:18px;}
+  .eb-text .ex-note{display:block;font-size:12px;font-weight:700;color:#3a3f4d;margin-bottom:2px;}
+
+  .country-panel{display:none;margin-top:24px;}
+  .country-panel.show{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start;}
+  .kgraph{border:1px solid var(--line);border-radius:14px;padding:14px 14px 10px;background:#fff;}
+  .kgraph-title{font-size:15.5px;font-weight:800;line-height:1.35;margin-bottom:6px;word-break:keep-all;}
+  .elegend{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:13px;font-weight:700;color:#3a3f4d;margin-bottom:8px;}
+  .elegend i.lg-star{font-style:normal;font-size:15px;} .elegend i.lg-dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#777;vertical-align:middle;margin-right:3px;}
+  .kgraph-body{display:flex;align-items:stretch;}
+  .yaxis-col{flex:0 0 50px;display:flex;flex-direction:column;} .yaxis-col .yicon{flex:0 0 auto;display:flex;justify-content:center;padding-top:4px;}
+  .ylabel-wrap{flex:1;position:relative;min-height:0;}
+  .ytext{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-size:12px;font-weight:700;color:#3a3f4d;}
+  .plot-col{flex:1;min-width:0;} .kplot{width:100%;height:auto;display:block;}
+  .xlabel{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:700;color:#3a3f4d;margin-top:4px;flex-wrap:wrap;}
+  .redbox{border:2px solid #e8503a;border-radius:5px;padding:0 4px;color:#1f2a44;font-weight:800;}
+  .kpt{opacity:0;animation:popIn .35s ease forwards;} @keyframes popIn{to{opacity:1;}}
+  .earrow-head{opacity:0;animation:popIn .4s ease 1.5s forwards;}
+
+  .eroles{display:flex;flex-direction:column;gap:12px;}
+  .eroles-head{font-size:14px;font-weight:800;color:#5b6478;margin-bottom:2px;}
+  .role-btn{text-align:center;background:#fff;border:2px solid var(--field-line);border-radius:12px;padding:14px 12px;font-size:14px;font-weight:800;color:#1f2a44;line-height:1.35;cursor:pointer;font-family:inherit;transition:transform .12s,border-color .12s,box-shadow .12s;}
+  .role-btn:hover{border-color:var(--brand);box-shadow:0 8px 16px -10px rgba(47,107,255,.6);transform:translateY(-2px);}
+  .role-btn.active{background:#eef3ff;border-color:var(--brand);}
+
+  .role-panel{display:none;margin-top:22px;} .role-panel.show{display:block;}
+  .role-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;}
+  .role-title-bar{background:#fdeb8b;border:2px dashed #8a7b2e;border-radius:14px;padding:14px;text-align:center;font-size:20px;font-weight:800;color:#3a3320;margin-bottom:20px;}
+  .role-qrow{display:flex;align-items:center;gap:14px;justify-content:center;flex-wrap:wrap;}
+  .role-q-badge{flex:0 0 auto;width:48px;height:48px;border-radius:50%;background:#3f78f0;color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 0 #2b59c8;}
+  .role-q-card{flex:1;min-width:240px;max-width:560px;background:#fdf3da;border:3px solid #5b9bf5;border-radius:16px;padding:22px;text-align:center;font-size:22px;font-weight:800;color:#1f2a44;box-shadow:7px 7px 0 #5b8df0;}
+  .dict{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;text-decoration:none;color:#2f7d32;font-weight:800;font-size:12px;gap:2px;}
+  .role-ex{background:#f1f3f6;border-radius:8px;padding:10px 12px;margin:20px 0 18px;font-size:15px;font-weight:800;color:#1f2a44;text-align:center;}
+  .role-ex .bl{background:#dfe3ea;border-radius:4px;padding:0 18px;margin:0 2px;}
+  .role-ex .bl-y{background:#fde9a0;border-radius:4px;padding:0 22px;margin:0 2px;}
+  .role-ex .bl-g{background:#cdeeb0;border-radius:4px;padding:0 22px;margin:0 2px;}
+
+  .assemble{display:flex;flex-direction:column;}
+  .speaker-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .speaker{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:var(--brand);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px -6px rgba(47,107,255,.8);} .speaker:active{transform:scale(.94);}
+  .speaker-row .lbl{font-size:15px;font-weight:800;}
+  .guide-head{font-size:13px;font-weight:800;color:#5b6478;margin:2px 0 8px;}
+  .guide{list-style:none;margin:0 0 16px;padding:0;} .guide li{font-size:13.5px;color:#5b6478;padding:4px 0;} .guide li b{color:var(--ink);}
+  .dropzone{border:1.5px dashed #c9d2e6;border-radius:14px;padding:14px;min-height:70px;margin-bottom:14px;} .dropzone .dz-hint{text-align:center;color:#aeb6c7;font-size:13.5px;padding:14px 0;}
+  .step-item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f1f6ff;border:1px solid #d6e2ff;border-radius:10px;padding:10px 12px;margin-bottom:9px;} .step-item:last-child{margin-bottom:0;}
+  .step-item .txt{font-size:14.5px;} .step-item .txt b{color:var(--brand);font-weight:800;margin-right:6px;}
+  .step-item .rm{flex:0 0 auto;border:none;background:none;color:#9aa3b5;font-size:18px;cursor:pointer;line-height:1;} .step-item .rm:hover{color:var(--red);}
+  .wait-label{font-size:12.5px;font-weight:700;color:#aeb6c7;margin:2px 0 8px;}
+  .wait{display:flex;flex-direction:column;gap:9px;margin-bottom:16px;}
+  .wcard{text-align:left;background:#fff;border:1.5px solid var(--field-line);border-radius:10px;padding:11px 14px;font-size:14.5px;font-weight:600;cursor:pointer;font-family:inherit;transition:transform .1s,border-color .12s,box-shadow .12s;}
+  .wcard:hover{border-color:var(--brand);box-shadow:0 8px 16px -10px rgba(47,107,255,.6);transform:translateY(-1px);}
+  .check-btn{width:100%;height:50px;border:none;border-radius:12px;background:var(--brand);color:#fff;font-size:16px;font-weight:800;letter-spacing:.05em;cursor:pointer;font-family:inherit;box-shadow:0 10px 20px -10px rgba(47,107,255,.7);transition:background .15s,transform .05s;}
+  .check-btn:hover{background:var(--brand-dark);} .check-btn:active{transform:translateY(1px);}
+  .reset-link{display:block;text-align:center;margin-top:10px;font-size:12.5px;color:#aeb6c7;background:none;border:none;cursor:pointer;font-family:inherit;} .reset-link:hover{color:var(--brand);}
+  .journal-btn{display:none;width:100%;margin-top:12px;border:none;border-radius:12px;padding:14px;background:linear-gradient(135deg,#5fc9b8,#86d4c4);color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 12px 22px -10px rgba(95,201,184,.85);font-family:inherit;transition:transform .05s,filter .15s;text-decoration:none;text-align:center;}
+  .journal-btn:hover{filter:brightness(1.04);} .journal-btn:active{transform:translateY(1px);}
+
+  .explore-prompt{display:none;margin-top:26px;background:linear-gradient(135deg,#e9fbf6,#eef4ff);border:1.5px solid #bfe6db;border-radius:16px;padding:22px;text-align:center;animation:pop .3s ease;} .explore-prompt.show{display:block;}
+  .explore-prompt .ep-title{font-size:20px;font-weight:800;color:#1f2a44;} .explore-prompt .ep-sub{font-size:14px;color:#5b6478;margin-top:4px;} .explore-prompt .ep-hint{margin-top:12px;font-size:14px;font-weight:800;color:var(--teal);}
+  .placeholder{text-align:center;color:var(--muted);font-size:14px;border:1.5px dashed var(--line);border-radius:14px;padding:42px 20px;}
+
+  /* ===== EE: Elaborated Expression ===== */
+  .ee-steps{display:flex;flex-direction:column;gap:14px;margin-bottom:6px;}
+  .ee-step{display:flex;gap:14px;background:#f6f9ff;border:1px solid #dbe6ff;border-radius:16px;padding:16px 18px;}
+  .ee-num{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:var(--brand);color:#fff;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 0 #2b59c8;}
+  .ee-body{flex:1;min-width:0;}
+  .ee-title{font-size:17px;font-weight:800;margin-bottom:4px;}
+  .ee-desc{font-size:13.5px;color:#5b6478;line-height:1.6;margin-bottom:12px;}
+  .ee-desc b{color:var(--ink);}
+  .ee-link{display:inline-block!important;width:auto!important;margin-top:0!important;padding:12px 20px!important;}
+  .journal-btn.ai{background:linear-gradient(135deg,#7b8cff,#9a7bff);box-shadow:0 12px 22px -10px rgba(123,140,255,.85);}
+  .copybox{display:flex;flex-direction:column;gap:9px;margin-bottom:12px;}
+  .copybox textarea{width:100%;min-height:88px;resize:vertical;border:1.5px solid var(--field-line);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:14px;line-height:1.55;color:var(--ink);background:#fff;}
+  .copy-btn{align-self:flex-start;border:none;border-radius:10px;padding:9px 16px;background:#1f2a44;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:background .15s,transform .05s;}
+  .copy-btn:hover{background:#2f3b58;} .copy-btn:active{transform:translateY(1px);} .copy-btn.copied{background:#22b07d;}
+
+  /* Snorkl AI 피드백 예시 데모 */
+  .snorkl-demo{margin-top:16px;border-top:1px dashed var(--field-line);padding-top:16px;}
+  .sd-instruction{font-size:13.5px;font-weight:700;color:#3a3f4d;line-height:1.55;margin-bottom:14px;}
+  .sd-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+  .sd-ex-label{font-size:13px;font-weight:800;color:#5b6478;margin:0 0 6px 2px;}
+  .sd-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px;box-shadow:0 8px 18px -14px rgba(31,42,68,.4);}
+  .sd-card-title{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:900;color:#1f2a44;margin-bottom:9px;}
+  .sd-grp{margin-left:auto;background:#eef3ff;color:#2f6bff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;}
+  .sd-strip{display:flex;gap:6px;margin-bottom:11px;}
+  .sd-strip span{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;font-size:10px;font-weight:800;color:#5b6478;background:#f6f8fc;border:1px solid var(--field-line);border-radius:7px;padding:6px 3px;}
+  .sd-slogo{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#7b5ea8;color:#fff;font-weight:900;font-size:11px;}
+  .sd-roles{display:flex;flex-direction:column;gap:8px;}
+  .sd-role{font-size:11.5px;line-height:1.45;}
+  .sd-role .rl{font-weight:800;color:#5b6478;}
+  .sd-role .se{display:block;margin-top:2px;color:#1f2a44;font-weight:700;}
+  .sd-blank{background:#dfe3ea;border-radius:3px;padding:0 9px;margin:0 2px;}
+  .sd-typo{background:#ffe2e2;color:#e8503a;border-radius:3px;padding:0 4px;font-weight:800;}
+  .sd-foot{margin-top:9px;font-size:11px;font-weight:800;color:#7b5ea8;text-align:center;}
+  .sd-ph{margin-top:12px;border:2px dashed #c9d2e6;border-radius:12px;background:#fafbfe;color:#9aa3b5;font-size:12.5px;font-weight:700;text-align:center;padding:28px 12px;line-height:1.5;}
+  .sd-fb{background:#efeafd;border-radius:14px;padding:14px;}
+  .sd-fb-h{font-size:13px;font-weight:800;color:#5b6478;margin-bottom:8px;}
+  .sd-fb-card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 8px 18px -14px rgba(31,42,68,.35);}
+  .sd-fb-name{font-size:14px;font-weight:900;color:#1f2a44;margin-bottom:9px;}
+  .sd-fb-badges{display:flex;gap:6px;margin-bottom:6px;}
+  .sd-fb-badges span{font-size:11px;font-weight:800;border-radius:6px;padding:3px 9px;}
+  .sd-b-wrong{background:#eef1f7;color:#5b6478;} .sd-b-prog{background:#ffe9a8;color:#8a6d1a;}
+  .sd-fb-line{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;color:#3a3f4d;line-height:1.55;padding:9px 2px;border-top:1px solid #f1f3f8;}
+  .sd-fb-line .tx{flex:1;} .sd-fb-line .sp{flex:0 0 auto;color:#9aa3b5;font-size:14px;}
+  .sd-fb-red{display:flex;align-items:flex-start;gap:8px;border:3px solid #e8503a;border-radius:10px;padding:12px;margin:9px 0;background:#fff6f5;box-shadow:0 6px 16px -8px rgba(232,80,58,.5);}
+  .sd-fb-big{flex:1;font-size:16.5px;font-weight:900;color:#1f2a44;line-height:1.5;} .sd-fb-big b{color:#e8503a;}
+  .sd-fb-foot{margin-top:10px;font-size:11px;color:#aeb6c7;font-weight:700;}
+  @media(max-width:820px){.sd-grid{grid-template-columns:1fr;}}
+
+  /* 조별 샌드박스 버튼 (EE 1단계 / P 단계 공용) */
+  .group-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px;}
+  .group-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-decoration:none;border-radius:12px;padding:12px 8px;background:linear-gradient(135deg,#5fc9b8,#86d4c4);color:#fff;font-size:15px;font-weight:800;box-shadow:0 10px 20px -10px rgba(95,201,184,.85);transition:transform .05s,filter .15s;}
+  .group-btn:hover{filter:brightness(1.04);} .group-btn:active{transform:translateY(1px);} .group-btn small{font-size:11px;font-weight:700;opacity:.92;}
+
+  /* ===== PF: Peer Feedback ===== */
+  .pf-checklist{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px;background-color:#fbfdff;background-image:repeating-linear-gradient(0deg,transparent,transparent 21px,#e8eef8 22px),repeating-linear-gradient(90deg,transparent,transparent 21px,#e8eef8 22px);}
+  .pfc-title{text-align:center;margin-bottom:14px;}
+  .pfc-t1{display:inline-block;background:#ffd27f;color:#1f2a44;font-size:21px;font-weight:900;letter-spacing:.05em;padding:3px 16px;border-radius:4px;}
+  .pfc-t2{display:block;width:max-content;margin:7px auto 0;background:#ff9ec4;color:#1f2a44;font-size:29px;font-weight:900;letter-spacing:.05em;padding:3px 22px;border-radius:4px;}
+  .pfc-item{display:flex;align-items:center;gap:14px;padding:9px 4px;}
+  .pfc-check{flex:0 0 auto;width:42px;height:42px;border:3px solid #ff9ec4;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#6fc04a;font-size:27px;font-weight:900;background:#fff;cursor:pointer;padding:0;font-family:inherit;transition:background .12s,transform .05s;} .pfc-check:hover{background:#fff4f9;} .pfc-check:active{transform:scale(.92);} .pfc-check.checked{background:#f0fbe8;}
+  .pfc-text{font-size:16.5px;font-weight:800;color:#1f2a44;} .pfc-text b{display:block;} .pfc-text small{display:block;font-size:13px;font-weight:700;color:#5b6478;margin-top:2px;}
+  .pf-guide{background:#fff7e0;border:2px dashed #e0b84a;border-radius:14px;padding:15px 16px;text-align:center;font-size:16px;font-weight:800;color:#6b5512;margin-bottom:18px;line-height:1.4;}
+  .pf-guide small{display:block;font-size:12.5px;font-weight:700;color:#a08a4a;margin-top:3px;}
+  .pf-map{display:flex;flex-direction:column;gap:10px;margin-bottom:6px;}
+  .pf-row{display:flex;align-items:center;gap:12px;background:#f6f9ff;border:1px solid #dbe6ff;border-radius:12px;padding:10px 14px;}
+  .pf-from{flex:0 0 auto;font-size:16px;font-weight:800;color:#1f2a44;width:48px;text-align:center;}
+  .pf-arrow{flex:0 0 auto;font-size:20px;font-weight:900;color:#2f6bff;}
+  .pf-to{flex:1;flex-direction:row;gap:6px;background:linear-gradient(135deg,#5b9bf5,#7b5ea8);box-shadow:0 10px 20px -10px rgba(91,155,245,.85);}
+
+  /* E 변수 버튼 한 줄 배치 + 힌트 버튼 */
+  #stage-E .data-row{flex-wrap:nowrap;}
+  #stage-E .data-row .explore-btn{flex:1 1 0;min-width:0;padding:10px 12px;gap:6px;}
+  #stage-E .data-row .explore-btn .eb-text{font-size:13px;}
+  #stage-E .data-row .explore-btn .eb-cursor svg{width:28px;height:28px;}
+  .hint-btn{width:100%;height:50px;border:none;border-radius:12px;background:#fdeecf;color:#8a6d1a;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;transition:filter .15s,transform .05s;} .hint-btn:hover{filter:brightness(.97);} .hint-btn:active{transform:translateY(1px);}
+
+  /* ===== 결과 팝업(모달) ===== */
+  .modal-overlay{display:none;position:fixed!important;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;background:rgba(20,28,48,.5);align-items:center;justify-content:center;padding:20px;z-index:9999;overflow:auto;}
+  .modal-overlay.show{display:flex;}
+  .modal-box{background:#fff;border-radius:20px;max-width:460px;width:100%;padding:30px 28px;text-align:center;box-shadow:0 30px 60px -20px rgba(0,0,0,.4);animation:pop .25s ease;}
+  @keyframes pop{from{transform:scale(.9);opacity:0;}to{transform:scale(1);opacity:1;}}
+  .modal-icon{font-size:48px;margin-bottom:10px;}
+  .modal-title{font-size:21px;font-weight:800;margin-bottom:8px;} .modal-title.ok{color:#22b07d;} .modal-title.no{color:var(--red);}
+  .modal-msg{font-size:14.5px;color:#5b6478;line-height:1.7;margin-bottom:20px;text-align:left;} .modal-msg .ans{display:block;margin-top:10px;font-weight:700;color:var(--ink);text-align:center;}
+  .modal-journal{display:none;width:100%;margin-bottom:12px;border:none;border-radius:12px;padding:14px;background:linear-gradient(135deg,#5fc9b8,#86d4c4);color:#fff;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 12px 22px -10px rgba(95,201,184,.85);font-family:inherit;text-decoration:none;text-align:center;} .modal-journal:hover{filter:brightness(1.04);}
+  .modal-close{border:none;border-radius:12px;padding:11px 26px;background:#eef1f7;color:#5b6478;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;} .modal-close:hover{background:#e3e8f1;}
+
+  @media(max-width:680px){.row{flex-direction:column;gap:0;} .card{padding:24px 18px 26px;} .layout{flex-direction:column;} .sidebar{flex:0 0 auto;flex-direction:row;width:100%;overflow-x:auto;} .step{flex:1 0 auto;flex-direction:row;gap:8px;padding:10px 16px;} .country-panel.show{grid-template-columns:1fr;} .q-text{font-size:18px;} .role-q-card{font-size:18px;} .pfc-t2{font-size:24px;}}
+</style>
+
+<div id="screen-start">
+  <div class="logo" aria-label="성찰이 있는 DEEP PROJECT">
+    <svg viewBox="0 0 820 300" xmlns="http://www.w3.org/2000/svg" role="img">
+      <path d="M40 150 L75 200 L180 60" fill="none" stroke="#7b5ea8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="52" y="95" font-family="'Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="30" font-weight="800" fill="#3a3f4d">성찰이</text>
+      <text x="68" y="130" font-family="'Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="30" font-weight="800" fill="#3a3f4d">있는</text>
+      <text x="178" y="178" font-family="Arial Black, Arial, sans-serif" font-size="150" font-weight="900" fill="var(--teal)">D</text>
+      <text x="290" y="178" font-family="Arial Black, Arial, sans-serif" font-size="150" font-weight="900" fill="var(--yellow)">E</text>
+      <text x="392" y="178" font-family="Arial Black, Arial, sans-serif" font-size="150" font-weight="900" fill="var(--red)">E</text>
+      <text x="494" y="178" font-family="Arial Black, Arial, sans-serif" font-size="150" font-weight="900" fill="var(--purple)">P</text>
+      <g transform="translate(196,210)"><rect x="0" y="40" width="13" height="26" rx="2" fill="#f4b740"/><rect x="18" y="28" width="13" height="38" rx="2" fill="#34b3aa"/><rect x="36" y="16" width="13" height="50" rx="2" fill="#e8503a"/><rect x="54" y="32" width="13" height="34" rx="2" fill="#7b5ea8"/><path d="M2 24 L24 10 L42 2 L66 -8" fill="none" stroke="#3a3f4d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="66" cy="-8" r="4.5" fill="#3a3f4d"/></g>
+      <g transform="translate(300,206)"><circle cx="26" cy="26" r="24" fill="none" stroke="#34b3aa" stroke-width="6"/><path d="M26 8 A18 18 0 0 1 44 26 L26 26 Z" fill="#f4b740"/><path d="M18 27 L24 33 L36 19" fill="none" stroke="#7b5ea8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="44" y1="44" x2="62" y2="62" stroke="#3a3f4d" stroke-width="7" stroke-linecap="round"/></g>
+      <g transform="translate(402,204)"><rect x="6" y="4" width="42" height="54" rx="6" fill="#fff" stroke="#34b3aa" stroke-width="4"/><line x1="14" y1="18" x2="40" y2="18" stroke="#cdd5e3" stroke-width="3.5" stroke-linecap="round"/><line x1="14" y1="28" x2="40" y2="28" stroke="#cdd5e3" stroke-width="3.5" stroke-linecap="round"/><line x1="14" y1="38" x2="32" y2="38" stroke="#cdd5e3" stroke-width="3.5" stroke-linecap="round"/><path d="M40 50 L58 32 L64 38 L46 56 L38 58 Z" fill="#f4b740" stroke="#e8503a" stroke-width="3" stroke-linejoin="round"/></g>
+      <g transform="translate(500,200)"><rect x="0" y="6" width="40" height="30" rx="9" fill="#34b3aa"/><path d="M10 36 l0 10 l11 -10 z" fill="#34b3aa"/><circle cx="13" cy="20" r="3" fill="#fff"/><circle cx="27" cy="20" r="3" fill="#fff"/><rect x="26" y="22" width="38" height="28" rx="9" fill="#f4b740"/><path d="M52 50 l0 9 l10 -9 z" fill="#f4b740"/><path d="M37 36 q8 6 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+      <g transform="translate(636,52)"><rect x="0" y="0" width="150" height="178" rx="14" fill="#fff" stroke="#cdd5e3" stroke-width="4"/><text x="22" y="46" font-family="Arial, sans-serif" font-size="26" font-weight="900" fill="#3a3f4d" letter-spacing="1">PROJECT</text><rect x="22" y="64" width="36" height="22" rx="4" fill="#f4b740"/><rect x="66" y="64" width="36" height="22" rx="4" fill="#e8503a"/><line x1="22" y1="104" x2="120" y2="104" stroke="#cdd5e3" stroke-width="6" stroke-linecap="round"/><line x1="22" y1="122" x2="120" y2="122" stroke="#cdd5e3" stroke-width="6" stroke-linecap="round"/><line x1="22" y1="140" x2="92" y2="140" stroke="#cdd5e3" stroke-width="6" stroke-linecap="round"/><g transform="translate(118,150)" fill="#5b6172"><circle cx="0" cy="0" r="26"/><rect x="-5" y="-36" width="10" height="14" rx="2"/><rect x="-5" y="22" width="10" height="14" rx="2"/><rect x="-36" y="-5" width="14" height="10" rx="2"/><rect x="22" y="-5" width="14" height="10" rx="2"/><circle cx="0" cy="0" r="11" fill="#fff"/></g></g>
+    </svg>
+  </div>
+  <div class="card">
+    <div class="field"><label for="lessonDate">수업 날짜 선택</label><input type="date" id="lessonDate" class="input"></div>
+    <div class="row">
+      <div class="field"><label for="classSel">학급 선택</label><select id="classSel" class="input"><option value="3-1">3-1반 (1반)</option><option value="3-2">3-2반 (2반)</option><option value="3-3">3-3반 (3반)</option></select></div>
+      <div class="field"><label for="groupSel">모둠(조) 선택</label><select id="groupSel" class="input"><option value="1">1조</option><option value="2">2조</option><option value="3">3조</option><option value="4">4조</option><option value="5">5조</option><option value="6">6조</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="studentNo">학번 (예: 3110)</label><input type="text" id="studentNo" class="input" placeholder="3110" inputmode="numeric" maxlength="4"></div>
+      <div class="field"><label for="studentName">이름 (예: 신태준)</label><input type="text" id="studentName" class="input" placeholder="신태준" maxlength="10"></div>
+    </div>
+    <button class="start-btn" id="startBtn">LET'S START</button>
+    <div class="hint" id="hint"></div>
+  </div>
+</div>
+
+<div id="screen-activity">
+  <div class="topbar">
+    <div class="cap"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5"/></svg></div>
+    <div class="topbar-main"><div class="pills"><span class="pill" id="pillDate">2026-06-02</span><span class="pill" id="pillClass">3-1반 (1반)</span><span class="pill accent" id="pillGroup">1조</span></div>
+      <div class="topbar-title"><span id="titleName">신태준</span> 학생의 <span class="d">D</span><span class="e1">E</span><span class="e2">E</span><span class="p">P</span> 프로젝트</div></div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <button class="step active" data-step="D"><span class="letter">D</span><span class="sub">EX</span></button>
+      <button class="step" data-step="E1"><span class="letter">E</span><span class="sub">EBE</span></button>
+      <button class="step" data-step="E2"><span class="letter">E</span><span class="sub">EE</span></button>
+      <button class="step" data-step="P"><span class="letter">P</span><span class="sub">PF</span></button>
+    </div>
+
+    <div class="main">
+      <div class="stage" id="stage-D">
+        <div class="stage-head"><div class="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16" fill="#2f6bff" stroke="none"/></svg></div><div class="stage-title">D: Data Exploration <span class="sub">(데이터 탐색하기)</span></div></div>
+        <div class="question"><div class="qmark">?</div><div class="q-text">What is the most surprising point in the graph?<span class="q-sub">그래프에서 가장 놀라운 점은 무엇인가요?</span></div></div>
+        <div class="data-row">
+          <button class="data-btn" data-country="korea"><span class="done-badge">✓</span>
+            <svg width="58" height="48" viewBox="0 0 80 64"><g stroke="#e8503a" stroke-width="2.5" stroke-linecap="round"><line x1="56" y1="6" x2="56" y2="0"/><line x1="56" y1="26" x2="56" y2="20"/><line x1="46" y1="13" x2="40" y2="13"/><line x1="72" y1="13" x2="66" y2="13"/><line x1="49" y1="6" x2="45" y2="2"/><line x1="63" y1="6" x2="67" y2="2"/></g><circle cx="56" cy="13" r="7" fill="#f6b73c"/><rect x="14" y="4" width="13" height="40" rx="6.5" fill="#fff" stroke="#5b6172" stroke-width="3"/><circle cx="20.5" cy="50" r="11" fill="#fff" stroke="#5b6172" stroke-width="3"/><rect x="17.5" y="20" width="6" height="26" rx="3" fill="#e8503a"/><circle cx="20.5" cy="50" r="7" fill="#e8503a"/><g stroke="#e8503a" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M34 42 q4 -4 0 -8 q-4 -4 0 -8"/><path d="M40 44 q4 -4 0 -8 q-4 -4 0 -8"/></g></svg>
+            <svg width="42" height="42" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#fff" stroke="#dfe5f0" stroke-width="2"/><g transform="rotate(-33 30 30)"><path d="M30 14 A16 16 0 0 1 30 46 A8 8 0 0 1 30 30 A8 8 0 0 0 30 14 Z" fill="#cd2e3a"/><path d="M30 14 A16 16 0 0 0 30 46 A8 8 0 0 0 30 30 A8 8 0 0 1 30 14 Z" fill="#0047a0"/></g></svg>
+            <svg width="40" height="40" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg>
+          </button>
+          <button class="data-btn" data-country="vietnam"><span class="done-badge">✓</span>
+            <svg width="58" height="48" viewBox="0 0 80 64"><g stroke="#e8503a" stroke-width="2.5" stroke-linecap="round"><line x1="56" y1="6" x2="56" y2="0"/><line x1="56" y1="26" x2="56" y2="20"/><line x1="46" y1="13" x2="40" y2="13"/><line x1="72" y1="13" x2="66" y2="13"/><line x1="49" y1="6" x2="45" y2="2"/><line x1="63" y1="6" x2="67" y2="2"/></g><circle cx="56" cy="13" r="7" fill="#f6b73c"/><rect x="14" y="4" width="13" height="40" rx="6.5" fill="#fff" stroke="#5b6172" stroke-width="3"/><circle cx="20.5" cy="50" r="11" fill="#fff" stroke="#5b6172" stroke-width="3"/><rect x="17.5" y="20" width="6" height="26" rx="3" fill="#e8503a"/><circle cx="20.5" cy="50" r="7" fill="#e8503a"/><g stroke="#e8503a" stroke-width="2.5" stroke-linecap="round" fill="none"><path d="M34 42 q4 -4 0 -8 q-4 -4 0 -8"/><path d="M40 44 q4 -4 0 -8 q-4 -4 0 -8"/></g></svg>
+            <svg width="42" height="42" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#da251d" stroke="#dfe5f0" stroke-width="2"/><polygon points="30,13 33.5,24 45,24 35.7,30.8 39.2,41.8 30,35 20.8,41.8 24.3,30.8 15,24 26.5,24" fill="#ff0"/></svg>
+            <svg width="40" height="40" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg>
+          </button>
+        </div>
+
+        <div class="country-panel" id="panel-ko">
+          <div class="kgraph"><div class="kgraph-title">🇰🇷 (대한민국) 월별 평균 최고기온 vs 월간 1인당 탄산음료 소비량</div>
+            <div class="kgraph-body"><div class="yaxis-col"><span class="yicon"><svg width="34" height="46" viewBox="0 0 40 56"><ellipse cx="20" cy="7" rx="13" ry="3.5" fill="#fff" stroke="#5b6172" stroke-width="2"/><path d="M7 6 h26 l-3 45 a3 3 0 0 1 -3 3 h-14 a3 3 0 0 1 -3 -3 z" fill="#fff" stroke="#5b6172" stroke-width="2"/><path d="M10 17 h20 l-2.4 33 a2 2 0 0 1 -2 2 h-11.2 a2 2 0 0 1 -2 -2 z" fill="#5a2e12"/><rect x="13" y="22" width="7" height="7" rx="1.5" fill="#fff" opacity=".75"/><rect x="20" y="33" width="7" height="7" rx="1.5" fill="#fff" opacity=".6"/></svg></span><div class="ylabel-wrap"><span class="ytext">월간 1인당 <span class="redbox">탄산음료</span> 소비량 (L)</span></div></div>
+              <div class="plot-col"><svg class="kplot" id="kplot-ko" viewBox="0 0 450 340" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+            <div class="xlabel">월별 평균 <span class="redbox">최고기온</span> (°C)<svg width="34" height="26" viewBox="0 0 80 64"><g stroke="#e8503a" stroke-width="3" stroke-linecap="round"><line x1="56" y1="6" x2="56" y2="0"/><line x1="56" y1="26" x2="56" y2="20"/><line x1="46" y1="13" x2="40" y2="13"/><line x1="72" y1="13" x2="66" y2="13"/><line x1="49" y1="6" x2="45" y2="2"/><line x1="63" y1="6" x2="67" y2="2"/></g><circle cx="56" cy="13" r="7" fill="#f6b73c"/><rect x="14" y="4" width="13" height="40" rx="6.5" fill="#fff" stroke="#5b6172" stroke-width="3"/><circle cx="20.5" cy="50" r="11" fill="#fff" stroke="#5b6172" stroke-width="3"/><rect x="17.5" y="20" width="6" height="26" rx="3" fill="#e8503a"/><circle cx="20.5" cy="50" r="7" fill="#e8503a"/></svg></div></div>
+          <div class="assemble">
+            <div class="speaker-row"><button class="speaker" id="speaker-ko" title="문장 듣기"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 8.5a4 4 0 0 1 0 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span class="lbl">의미 덩어리 카드를 조립해 보세요.</span></div>
+            <div class="guide-head">✍️ 한글 의미 가이드:</div>
+            <ul class="guide"><li><b>덩어리 1.</b> 기온이 높으면 더 높을수록</li><li><b>덩어리 2.</b> 더 많은 탄산음료를</li><li><b>덩어리 3.</b> 한국 사람들은 마신다.</li></ul>
+            <div class="dropzone" id="dropzone-ko"></div><div class="wait-label">아래 카드를 순서대로 탭하세요</div><div class="wait" id="wait-ko"></div>
+            <button class="check-btn" id="check-ko">CHECK RESULT 🎯</button>
+            <a class="journal-btn" id="journal-ko" href="#" target="_blank" rel="noopener noreferrer">📝 Learning Reflective Journal 성찰 성장 기록장 작성하기</a>
+            <button class="reset-link" id="reset-ko">↺ 다시 하기</button>
+          </div>
+        </div>
+
+        <div class="country-panel" id="panel-vn">
+          <div class="kgraph"><div class="kgraph-title">🇻🇳 (베트남) 월별 평균 최고기온 vs 월간 1인당 차 소비량</div>
+            <div class="kgraph-body"><div class="yaxis-col"><span class="yicon"><svg width="36" height="40" viewBox="0 0 48 44"><ellipse cx="22" cy="40" rx="19" ry="3.5" fill="#dfe6ef"/><path d="M6 15 h30 v9 a15 13 0 0 1 -30 0 z" fill="#fff" stroke="#5b6172" stroke-width="2"/><path d="M10 18 h22 v5 a11 9 0 0 1 -22 0 z" fill="#a4702f"/><path d="M36 18 q10 1 9 9 q-1 8 -9 6" fill="none" stroke="#5b6172" stroke-width="2"/><path d="M16 4 q7 -3 12 3 q-7 5 -12 -3 z" fill="#5fae4e"/></svg></span><div class="ylabel-wrap"><span class="ytext">월간 1인당 <span class="redbox">차</span> 소비량 (L)</span></div></div>
+              <div class="plot-col"><svg class="kplot" id="kplot-vn" viewBox="0 0 450 340" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+            <div class="xlabel">월별 평균 <span class="redbox">최고기온</span> (°C)<svg width="34" height="26" viewBox="0 0 80 64"><g stroke="#e8503a" stroke-width="3" stroke-linecap="round"><line x1="56" y1="6" x2="56" y2="0"/><line x1="56" y1="26" x2="56" y2="20"/><line x1="46" y1="13" x2="40" y2="13"/><line x1="72" y1="13" x2="66" y2="13"/><line x1="49" y1="6" x2="45" y2="2"/><line x1="63" y1="6" x2="67" y2="2"/></g><circle cx="56" cy="13" r="7" fill="#f6b73c"/><rect x="14" y="4" width="13" height="40" rx="6.5" fill="#fff" stroke="#5b6172" stroke-width="3"/><circle cx="20.5" cy="50" r="11" fill="#fff" stroke="#5b6172" stroke-width="3"/><rect x="17.5" y="20" width="6" height="26" rx="3" fill="#e8503a"/><circle cx="20.5" cy="50" r="7" fill="#e8503a"/></svg></div></div>
+          <div class="assemble">
+            <div class="speaker-row"><button class="speaker" id="speaker-vn" title="문장 듣기"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 8.5a4 4 0 0 1 0 7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button><span class="lbl">의미 덩어리 카드를 조립해 보세요.</span></div>
+            <div class="guide-head">✍️ 한글 의미 가이드:</div>
+            <ul class="guide"><li><b>덩어리 1.</b> 기온이 높으면 더 높을수록</li><li><b>덩어리 2.</b> 더 많은 차를</li><li><b>덩어리 3.</b> 베트남 사람들은 마신다.</li></ul>
+            <div class="dropzone" id="dropzone-vn"></div><div class="wait-label">아래 카드를 순서대로 탭하세요</div><div class="wait" id="wait-vn"></div>
+            <button class="check-btn" id="check-vn">CHECK RESULT 🎯</button>
+            <a class="journal-btn" id="journal-vn" href="#" target="_blank" rel="noopener noreferrer">📝 Learning Reflective Journal 성찰 성장 기록장 작성하기</a>
+            <button class="reset-link" id="reset-vn">↺ 다시 하기</button>
+          </div>
+        </div>
+
+        <div class="explore-prompt" id="explorePrompt"><div class="ep-title">What do you want to explore?</div><div class="ep-sub">무엇을 탐구하고 싶나요?</div><div class="ep-hint">👈 왼쪽의 <b>E</b> 단계를 눌러 다음으로 넘어가 보세요!</div></div>
+      </div>
+
+      <div class="stage" id="stage-E" style="display:none">
+        <div class="stage-head"><div class="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12 l3 3 l5 -6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="stage-title">E: Evidence-based Execution <span class="sub">(데이터 기반 가설문장 만들기)</span></div></div>
+        <div class="question"><div class="qmark">?</div><div class="q-text">Why do Korean and Vietnam students have <span class="qred">different healthy habits</span>?<span class="q-sub">왜 한국과 베트남 학생들은 다른 건강 습관을 가지고 있나요?</span></div></div>
+
+        <div class="example-row">
+          <button class="explore-btn example" data-explore="production">
+            <span class="eb-icon"><svg width="54" height="42" viewBox="0 0 72 56"><defs><clipPath id="tpc"><rect x="2" y="4" width="68" height="48" rx="14"/></clipPath></defs><g clip-path="url(#tpc)"><rect x="2" y="4" width="68" height="48" fill="#eaf3d8"/><path d="M2 30 q18 -12 34 -4 q18 8 34 -2 V52 H2 Z" fill="#8fc04a"/><path d="M2 40 q20 -8 38 -2 q16 6 30 0 V52 H2 Z" fill="#5fa838"/><g><ellipse cx="26" cy="36" rx="4" ry="2.2" fill="#f4c542"/><rect x="24.5" y="35" width="3" height="6" fill="#e0584f"/></g><g><ellipse cx="42" cy="40" rx="4" ry="2.2" fill="#f4c542"/><rect x="40.5" y="39" width="3" height="6" fill="#5b7fd6"/></g></g></svg></span>
+            <span class="eb-text"><span class="ex-note">선생님 예시임.</span>Tea Production<small>(차 생산량)</small></span>
+            <span class="eb-cursor"><svg width="36" height="36" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg></span>
+          </button>
+        </div>
+
+        <div class="data-row">
+          <button class="explore-btn" data-explore="mealtime">
+            <span class="eb-icon"><svg width="40" height="40" viewBox="0 0 56 56"><circle cx="14" cy="10" r="6" fill="#f6a623"/><circle cx="42" cy="10" r="6" fill="#f6a623"/><line x1="14" y1="46" x2="9" y2="52" stroke="#f6a623" stroke-width="4" stroke-linecap="round"/><line x1="42" y1="46" x2="47" y2="52" stroke="#f6a623" stroke-width="4" stroke-linecap="round"/><rect x="25" y="2" width="6" height="4" rx="1" fill="#f6a623"/><circle cx="28" cy="30" r="18" fill="#fff" stroke="#f6a623" stroke-width="4"/><path d="M28 30 L28 16 A14 14 0 0 1 40 26 Z" fill="#36a8e0"/><line x1="28" y1="30" x2="28" y2="20" stroke="#333" stroke-width="2.5" stroke-linecap="round"/><line x1="28" y1="30" x2="36" y2="33" stroke="#333" stroke-width="2.5" stroke-linecap="round"/><circle cx="28" cy="30" r="2.5" fill="#333"/></svg></span>
+            <span class="eb-text">Mealtime<small>(식사시간)</small></span>
+            <span class="eb-cursor"><svg width="36" height="36" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg></span>
+          </button>
+          <button class="explore-btn" data-explore="teaprice">
+            <span class="eb-icon"><svg width="40" height="40" viewBox="0 0 60 60"><path d="M30 6 q-5 3 -1 8" fill="none" stroke="#444" stroke-width="2"/><circle cx="30" cy="34" r="20" fill="#e02424"/><circle cx="30" cy="15" r="3.2" fill="#fff" stroke="#444" stroke-width="1.5"/><text x="30" y="38" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="Arial">PRICE</text></svg></span>
+            <span class="eb-text">tea price<small>(차 가격)</small></span>
+            <span class="eb-cursor"><svg width="36" height="36" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg></span>
+          </button>
+          <button class="explore-btn" data-explore="teashops">
+            <span class="eb-icon"><svg width="42" height="40" viewBox="0 0 64 56"><rect x="16" y="22" width="30" height="28" fill="#f4d9a6" stroke="#333" stroke-width="2"/><path d="M12 22 h40 l-3 -8 h-34 z" fill="#fff" stroke="#333" stroke-width="2"/><g fill="#e8b04a"><rect x="16" y="15" width="6" height="7"/><rect x="28" y="15" width="6" height="7"/><rect x="40" y="15" width="6" height="7"/></g><rect x="24" y="7" width="16" height="7" rx="1" fill="#fff" stroke="#333" stroke-width="1.5"/><text x="32" y="13" text-anchor="middle" font-size="6" font-weight="800" fill="#333" font-family="Arial">TEA</text><rect x="27" y="36" width="9" height="14" fill="#caa46a" stroke="#333" stroke-width="1.5"/><path d="M46 47 q6 -2 9 3 q-6 3 -9 -3 z" fill="#5fae4e"/></svg></span>
+            <span class="eb-text">the number of tea shops<small>(차 매장 개수)</small></span>
+            <span class="eb-cursor"><svg width="36" height="36" viewBox="0 0 48 48"><g stroke="#1f2a44" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="4" x2="24" y2="11"/><line x1="11" y1="9" x2="15" y2="14"/><line x1="37" y1="9" x2="33" y2="14"/><line x1="6" y1="22" x2="13" y2="22"/></g><path d="M20 18 L40 28 L31 31 L36 41 L31 43 L26 33 L19 38 Z" fill="#1f2a44"/></svg></span>
+          </button>
+        </div>
+
+        <div class="country-panel" id="panel-e">
+          <div class="kgraph" id="egraph"></div>
+          <div class="eroles">
+            <div class="eroles-head">우리 모둠의 역할을 정해요</div>
+            <button class="role-btn">Role 1.<br>그래프 소개하기</button>
+            <button class="role-btn">Role 2.<br>그래프 추세 설명하기</button>
+            <button class="role-btn">Role 3.<br>그래프 분석 가설 문장 만들기</button>
+            <button class="role-btn">Role 4.<br>우리 조 생각</button>
+          </div>
+        </div>
+
+        <div class="role-panel" id="rolePanel"></div>
+      </div>
+
+      <div class="stage" id="stage-E2" style="display:none">
+        <div class="stage-head"><div class="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div><div class="stage-title">E: Elaborated Expression <span class="sub">(AI 피드백으로 문장 다듬기)</span></div></div>
+        <div class="question"><div class="qmark">?</div><div class="q-text">How can we make our sentences better reflecting <span class="qred">AI feedback</span>?<span class="q-sub">어떻게 하면 AI 피드백을 반영해 우리 문장을 더 좋게 만들 수 있을까요?</span></div></div>
+
+        <div class="ee-steps">
+          <div class="ee-step">
+            <div class="ee-num">1</div>
+            <div class="ee-body">
+              <div class="ee-title">📋 패들렛 샌드박스 열고 글쓰기</div>
+              <div class="ee-desc">E 단계에서 만든 문장들을 모아, <b>우리 조 버튼</b>을 눌러 패들렛 샌드박스에 우리 조의 글을 써 보세요.</div>
+              <div class="group-grid" id="eeGroups"></div>
+            </div>
+          </div>
+          <div class="ee-step">
+            <div class="ee-num">2</div>
+            <div class="ee-body">
+              <div class="ee-title">🤖 조장이 Padlet Sandbox 우리 조 화면 속 Snorkl의 AI 피드백 받기</div>
+              <div class="ee-desc">1단계에서 연 우리 조 패들렛 샌드박스 화면 안에 있는 <b>Snorkl</b>에 우리 조 글을 넣어, 조장이 AI 피드백을 받아요.</div>
+              <div class="snorkl-demo">
+                <div class="sd-instruction">패들렛 샌드박스로 쓴 모둠 글쓰기 캡처본을 Snorkl에 붙여 넣고, 피드백을 받아 패들렛에 다시 옮겨 써 봅시다.</div>
+                <div class="sd-fb">
+                  <div class="sd-fb-h">피드백</div>
+                  <div class="sd-fb-card">
+                    <div class="sd-fb-name">Snorkl AI</div>
+                    <div class="sd-fb-badges"><span class="sd-b-wrong">틀린</span><span class="sd-b-prog">2/4 · 발전중</span></div>
+                    <div class="sd-fb-line"><span class="tx">그래프에 대한 생각을 잘 썼어요! 베트남 차 문화를 이해하려고 노력했네요 😊</span><span class="sp">🔊</span></div>
+                    <div class="sd-fb-red"><span class="sd-fb-big">첫 번째 칸에서 '<b>agerage</b>'라고 썼는데, 올바른 철자는 무엇일까요? 🤔</span><span class="sp">🔊</span></div>
+                    <div class="sd-fb-line"><span class="tx">문장을 다시 한 번 확인하고, 패들렛에 올리기 전에 철자를 고쳐 보세요 ✏️</span><span class="sp">🔊</span></div>
+                    <div class="sd-fb-foot">화이트보드만 가능한 활동은 베타입니다.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ee-step">
+            <div class="ee-num">3</div>
+            <div class="ee-body">
+              <div class="ee-title">✏️ 피드백을 반영하여 고쳐 쓰기</div>
+              <div class="ee-desc">AI 피드백을 참고해 패들렛 글을 더 자연스럽고 정확하게 고쳐 보세요. 단, AI 문장을 <b>그대로 베끼지 말고</b> 내 표현으로 바꿔 써요!</div>
+            </div>
+          </div>
+        </div>
+
+        <a class="journal-btn" id="journal-ee" href="#" target="_blank" rel="noopener noreferrer" style="display:block;">📝 Learning Reflective Journal 성찰 성장 기록장 작성하기</a>
+      </div>
+
+      <div class="stage" id="stage-P" style="display:none">
+        <div class="stage-head"><div class="play"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><div class="stage-title">P: Peer Feedback <span class="sub">(동료 피드백 하기)</span></div></div>
+        <div class="question"><div class="qmark">?</div><div class="q-text">What kinds of <span class="qred">advice</span> can we give to other groups to improve their writing?<span class="q-sub">다른 모둠의 글을 더 좋게 만들기 위해 어떤 조언을 해 줄 수 있을까요?</span></div></div>
+
+        <div class="pf-checklist">
+          <div class="pfc-title"><span class="pfc-t1">PEER FEEDBACK</span><span class="pfc-t2">CHECKLIST</span></div>
+          <div class="pfc-item"><button class="pfc-check" type="button"></button><span class="pfc-text"><b>Is the sentence clear?</b><small>(무슨 내용인지 이해가 되나요?)</small></span></div>
+          <div class="pfc-item"><button class="pfc-check" type="button"></button><span class="pfc-text"><b>Does the sentence explain the data?</b><small>(문장이 데이터를 설명하나요?)</small></span></div>
+        </div>
+
+        <div class="pf-guide">📝 다른 모둠(+1)의 샌드박스에 가서 동료 피드백을 줍시다!<small>느낀 점, 새로 배운 표현을 남겨 주세요.</small></div>
+
+        <div class="pf-map" id="pfMap"></div>
+
+        <a class="journal-btn" id="journal-pf" href="#" target="_blank" rel="noopener noreferrer" style="display:block;">📝 Learning Reflective Journal 성찰 성장 기록장 작성하기</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal-box"><div class="modal-icon" id="modalIcon">🎉</div><div class="modal-title" id="modalTitle"></div><div class="modal-msg" id="modalMsg"></div>
+    <a class="modal-journal" id="modalJournal" href="#" target="_blank" rel="noopener noreferrer">📝 Learning Reflective Journal 성찰 성장 기록장 작성하기</a>
+    <button class="modal-close" id="modalClose">확인</button></div>
+</div>
+
+<script>
+  const $=id=>document.getElementById(id);
+
+  /* ============================================================
+     ▼▼▼ Supabase 데이터베이스 연결 설정 ▼▼▼
+     ============================================================ */
+  const SUPABASE_URL = 'https://ewzpmwnwqldpjytnpitc.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Yudru312lXke69G9pxyXnA_S2N8QmE1'
+  
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let currentRecordId = null; // 현재 접속한 학생의 데이터베이스 ID 저장용
+
+  /* ============================================================
+     ▼▼▼ 선생님 설정 ▼▼▼
+     ============================================================ */
+  /* 공통 링크 */
+  const LINKS={
+    aiTool:"https://snorkl.app/",  /* ② EE 2단계: Snorkl AI 피드백 도구 주소(우리 활동 링크로 바꾸세요) */
+    journal:"https://script.google.com/a/macros/deogweon.ms.kr/s/AKfycbyd9DWzk2VKovMW4VgC4u2fY2sfvrV8zf_HHgry6Cn-hNuiPP7PMfn7gptyKU9KIxYJIg/exec"  /* 성찰 성장 기록장(모든 단계 공통) */
+  };
+  /* 조별 패들렛 샌드박스 주소 (EE 1단계 글쓰기 + P 단계 동료 피드백 공용) */
+  const GROUPS={
+    1:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:Plr43DC6RVIjvaWo9nDPp",
+    2:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:-yxY8Vq675mkXJ2qXV4Ui",
+    3:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:FUuvvQVDs1j5anCNrPm3N",
+    4:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:61ZTZ5M9gU0HpO5gUiuuf",
+    5:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:DM6Kngt0qm1nkqnmDwYYS",
+    6:"https://padlet.com/deogweon/card-breakout-room/32pWyGBZodX3Ab87-page:xAGcyWSZ8bAKO5E_elKHW"
+  };
+  /* ============================================================
+     ▲▲▲ 여기까지만 바꾸면 됩니다 ▲▲▲
+     ============================================================ */
+
+  const CFG={
+    korea:{suf:'ko',x:[0,35],xt:[0,5,10,15,20,25,30,35],y:[0,8],yt:[0,2,4,6,8],pts:[[3,1.1],[5,1.1],[6,1.2],[12,1.4],[12.3,1.5],[19,2.1],[20,2.2],[24,3.2],[27,3.9],[28,4.8],[31,6.5],[32,6.8]],trend:[[1.5,0],[35,6]],sentence:"The higher the temperature is, the more soft drinks Koreans drink.",chunks:["The higher the temperature is,","the more soft drinks","Koreans drink."]},
+    vietnam:{suf:'vn',x:[18,41],xt:[20,25,30,35,40],y:[5,25],yt:[5,10,15,20,25],pts:[[20,8.5],[22,9],[22.3,9.1],[26,10.5],[27,11.5],[29,12],[32,14],[33,15],[36,18.5],[37,19.5],[38,21],[39,22.5]],trend:[[18,5.5],[41,22]],sentence:"The higher the temperature is, the more tea Vietnamese drink.",chunks:["The higher the temperature is,","the more tea","Vietnamese drink."]}
+  };
+  const state={korea:{order:[],assembled:[],init:false,done:false},vietnam:{order:[],assembled:[],init:false,done:false}};
+
+  (function(){const d=new Date(),p=n=>String(n).padStart(2,'0');$('lessonDate').value=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;})();
+  
+  // 🚀 LET'S START 버튼 클릭 시 백엔드 저장 로직 추가
+  $('startBtn').addEventListener('click', async () => {
+    const name=$('studentName').value.trim(),no=$('studentNo').value.trim(),hint=$('hint');
+    if(!$('lessonDate').value){hint.textContent='수업 날짜를 선택해 주세요.';hint.className='hint error';return;}
+    if(!/^\d{3,4}$/.test(no)){hint.textContent='학번을 정확히 입력해 주세요. (예: 3110)';hint.className='hint error';return;}
+    if(!name){hint.textContent='이름을 입력해 주세요.';hint.className='hint error';return;}
+    
+    // Supabase 데이터베이스에 저장
+    const classText = $('classSel').selectedOptions[0].text;
+    const groupText = $('groupSel').selectedOptions[0].text;
+    
+    try {
+      const { data, error } = await supabaseClient
+        .from('student_records')
+        .insert([{
+          class_number: classText,
+          group_number: groupText,
+          student_id: no,
+          student_name: name,
+          d_step_passed: false
+        }])
+        .select();
+
+      if (error) throw error;
+      if (data && data.length > 0) {
+        currentRecordId = data[0].id;
+        console.log("Supabase 저장 완료, ID:", currentRecordId);
+      }
+    } catch (err) {
+      console.error("데이터베이스 연결 오류:", err);
+      // 에러가 발생해도 일단 다음 화면으로 넘어가게 합니다.
+    }
+
+    $('pillDate').textContent=$('lessonDate').value;
+    $('pillClass').textContent=classText;
+    $('pillGroup').textContent=groupText;
+    $('titleName').textContent=name;
+    $('screen-start').style.display='none';
+    $('screen-activity').style.display='block';
+    window.scrollTo(0,0);
+  });
+  
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('screen-activity').style.display!=='block')$('startBtn').click();});
+
+  function renderPlot(key){
+    const c=CFG[key],[xmin,xmax]=c.x,[ymin,ymax]=c.y,X0=48,X1=432,Y0=292,Y1=26;
+    const sx=v=>X0+(X1-X0)*(v-xmin)/(xmax-xmin),sy=v=>Y0-(Y0-Y1)*(v-ymin)/(ymax-ymin);
+    let s=`<rect x="${X0-9}" y="${Y1-4}" width="13" height="${Y0-Y1+8}" rx="6" fill="#aee36f" opacity="0.5"/><rect x="${X0}" y="${sy(ymin)-2}" width="${X1-X0}" height="13" rx="6" fill="#ffe14d" opacity="0.6"/>`;
+    c.yt.forEach(v=>{const y=sy(v);if(v>ymin)s+=`<line x1="${X0}" y1="${y}" x2="${X1}" y2="${y}" stroke="#eef0f4"/>`;s+=`<text x="${X0-12}" y="${y+4}" text-anchor="end" font-size="13" fill="#9aa3b5">${v}</text>`;});
+    c.xt.forEach(v=>{const x=sx(v);if(v>xmin)s+=`<line x1="${x}" y1="${Y0}" x2="${x}" y2="${Y1}" stroke="#f3f5f9"/>`;s+=`<text x="${x}" y="${Y0+24}" text-anchor="middle" font-size="13" fill="#9aa3b5">${v}</text>`;});
+    s+=`<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" stroke="#333" stroke-width="1.5"/><line x1="${X0}" y1="${Y0}" x2="${X0}" y2="${Y1}" stroke="#333" stroke-width="1.5"/>`;
+    const ax=sx(c.trend[0][0]),ay=sy(c.trend[0][1]),bx=sx(c.trend[1][0]),by=sy(c.trend[1][1]);
+    s+=`<path class="trend" d="M ${ax} ${ay} L ${ax} ${ay}" fill="none" stroke="#8a8f99" stroke-width="3" stroke-linecap="round"/>`;
+    c.pts.forEach((p,i)=>{s+=`<circle class="kpt" cx="${sx(p[0])}" cy="${sy(p[1])}" r="4.8" fill="#444" style="animation-delay:${0.6+i*0.06}s"/>`;});
+    const svg=$('kplot-'+c.suf);svg.innerHTML=s;const line=svg.querySelector('.trend'),t0=performance.now(),dur=1500;
+    (function step(now){const pr=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-pr,3);line.setAttribute('d',`M ${ax} ${ay} L ${ax+(bx-ax)*e} ${ay+(by-ay)*e}`);if(pr<1)requestAnimationFrame(step);})(performance.now());
+  }
+  document.querySelectorAll('.data-btn').forEach(btn=>{btn.addEventListener('click',()=>{const key=btn.dataset.country,c=CFG[key];document.querySelectorAll('.data-btn').forEach(b=>b.classList.toggle('active',b===btn));document.querySelectorAll('#stage-D .country-panel').forEach(p=>p.classList.remove('show'));$('panel-'+c.suf).classList.add('show');renderPlot(key);const st=state[key];if(!st.init){setupCards(key);st.init=true;}else renderCards(key);});});
+
+  function speak(t){if(!('speechSynthesis' in window)){alert('이 브라우저는 음성 읽기를 지원하지 않아요.');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=0.92;speechSynthesis.speak(u);}
+  $('speaker-ko').onclick=()=>speak(CFG.korea.sentence);$('speaker-vn').onclick=()=>speak(CFG.vietnam.sentence);
+
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function setupCards(key){const st=state[key],c=CFG[key];st.assembled=[];do{st.order=shuffle([...c.chunks.keys()]);}while(st.order.join()==='0,1,2');renderCards(key);}
+  function renderCards(key){const c=CFG[key],st=state[key],suf=c.suf,wait=$('wait-'+suf);wait.innerHTML='';st.order.filter(i=>!st.assembled.includes(i)).forEach(i=>{const b=document.createElement('button');b.className='wcard';b.textContent=c.chunks[i];b.onclick=()=>{st.assembled.push(i);renderCards(key);};wait.appendChild(b);});const dz=$('dropzone-'+suf);dz.innerHTML='';if(st.assembled.length===0){dz.innerHTML='<div class="dz-hint">나열된 카드를 아래에서 차례대로 탭하세요.</div>';}else st.assembled.forEach((idx,pos)=>{const row=document.createElement('div');row.className='step-item';row.innerHTML=`<span class="txt"><b>STEP ${pos+1}:</b>${c.chunks[idx]}</span>`;const rm=document.createElement('button');rm.className='rm';rm.textContent='×';rm.onclick=()=>{st.assembled.splice(pos,1);renderCards(key);};row.appendChild(rm);dz.appendChild(row);});}
+  function feedbackD(a,c){if(a[0]!==0)return `「The + 비교급」으로 시작하는 '조건(원인)' 절이 맨 앞에 와야 해요.<br>'${c.chunks[0]}'가 첫 번째랍니다!`;if(a[1]!==1)return `두 번째 절도 「the + 비교급」으로 시작해요. '${c.chunks[1]}'가 이어져야 자연스러워요.`;return `마지막은 '${c.chunks[2]}'로 문장을 끝맺어야 해요. 카드 순서를 다시 확인해 보세요!`;}
+  function modal(ok,title,msg,journal){$('modalIcon').textContent=ok?'🎉':'🤔';$('modalTitle').textContent=title;$('modalTitle').className='modal-title '+(ok?'ok':'no');$('modalMsg').innerHTML=msg;$('modalJournal').style.display=(ok&&journal)?'block':'none';$('modal').classList.add('show');}
+  $('modalClose').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show');};
+  
+  // 🚀 퀴즈 정답 성공 시 백엔드 완료 처리 업데이트
+  async function check(key){
+    const st=state[key],c=CFG[key];
+    if(st.assembled.length<c.chunks.length){modal(false,'아직이에요!','카드 3장을 모두 순서대로 놓은 뒤 확인해 주세요.',false);return;}
+    if(st.assembled.join()==='0,1,2'){
+      st.done=true;
+      document.querySelector(`.data-btn[data-country="${key}"]`).classList.add('done');
+      $('journal-'+c.suf).style.display='block';
+      modal(true,'축하합니다. 정답입니다!',`완성된 문장:<span class="ans">${c.sentence}</span>`,true);
+      
+      // Supabase 업데이트 로직
+      if (currentRecordId) {
+        try {
+          await supabaseClient
+            .from('student_records')
+            .update({ d_step_passed: true })
+            .eq('id', currentRecordId);
+          console.log("Supabase 업데이트 완료 (D단계 패스)");
+        } catch (err) {
+          console.error("Supabase 업데이트 오류:", err);
+        }
+      }
+
+      if(state.korea.done&&state.vietnam.done)$('explorePrompt').classList.add('show');
+    } else {
+      modal(false,'조금 더 생각해 볼까요?',feedbackD(st.assembled,c),false);
+    }
+  }
+  
+  $('check-ko').onclick=()=>check('korea');
+  $('check-vn').onclick=()=>check('vietnam');
+  $('reset-ko').onclick=()=>setupCards('korea');
+  $('reset-vn').onclick=()=>setupCards('vietnam');
+
+  /* ===== E 그래프 ===== */
+  const TEACUP='<svg width="36" height="40" viewBox="0 0 48 44"><ellipse cx="22" cy="40" rx="19" ry="3.5" fill="#dfe6ef"/><path d="M6 15 h30 v9 a15 13 0 0 1 -30 0 z" fill="#fff" stroke="#5b6172" stroke-width="2"/><path d="M10 18 h22 v5 a11 9 0 0 1 -22 0 z" fill="#a4702f"/><path d="M36 18 q10 1 9 9 q-1 8 -9 6" fill="none" stroke="#5b6172" stroke-width="2"/><path d="M16 4 q7 -3 12 3 q-7 5 -12 -3 z" fill="#5fae4e"/></svg>';
+  const DICT_SVG='<svg width="44" height="42" viewBox="0 0 48 48"><rect x="9" y="6" width="30" height="36" rx="3" fill="#4caf50"/><rect x="9" y="6" width="7" height="36" fill="#3d8b40"/><rect x="29" y="6" width="6" height="13" fill="#f4d03f"/><text x="25" y="30" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="Arial">Dict</text></svg>';
+  const IC={
+    plant:'<svg width="42" height="32" viewBox="0 0 48 40"><line x1="24" y1="38" x2="24" y2="20" stroke="#5a7d3a" stroke-width="2.5"/><path d="M24 26 q-10 -2 -14 -12 q11 0 14 9 q3 -9 14 -9 q-4 10 -14 12z" fill="#6fbf5a"/><path d="M24 34 q-8 0 -12 -7 q9 -1 12 5 q3 -6 12 -5 q-4 7 -12 7z" fill="#8fce6a"/></svg>',
+    stop:'<svg width="34" height="34" viewBox="0 0 56 56"><rect x="24" y="2" width="8" height="5" rx="1.5" fill="#f6a623"/><circle cx="28" cy="32" r="20" fill="#fff" stroke="#f6a623" stroke-width="4"/><path d="M28 32 L28 16 A16 16 0 0 1 41 25 Z" fill="#36a8e0"/><line x1="28" y1="32" x2="28" y2="20" stroke="#333" stroke-width="2.5" stroke-linecap="round"/><circle cx="28" cy="32" r="2.5" fill="#333"/></svg>',
+    price:'<svg width="32" height="32" viewBox="0 0 60 60"><circle cx="30" cy="32" r="20" fill="#e02424"/><circle cx="30" cy="14" r="3" fill="#fff" stroke="#444" stroke-width="1.5"/><text x="30" y="36" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="Arial">PRICE</text></svg>',
+    shop:'<svg width="40" height="32" viewBox="0 0 64 56"><rect x="16" y="22" width="30" height="28" fill="#f4d9a6" stroke="#333" stroke-width="2"/><path d="M12 22 h40 l-3 -8 h-34 z" fill="#fff" stroke="#333" stroke-width="2"/><g fill="#e8b04a"><rect x="16" y="15" width="6" height="7"/><rect x="28" y="15" width="6" height="7"/><rect x="40" y="15" width="6" height="7"/></g><rect x="27" y="36" width="9" height="14" fill="#caa46a" stroke="#333" stroke-width="1.5"/></svg>'
+  };
+  const ECFG={
+    production:{title:"국가별 연간 차 생산량과 연간 1인당 차 소비량 비교",x:[0,180],xt:[0,20,40,60,80,100,120,140,160,180],xlabel:'연간 <span class="redbox">차</span> 생산량 (천 톤)',xicon:IC.plant,scatter:[[15,550],[25,750],[35,200],[35,600],[60,180],[75,950],[80,400],[95,800],[120,1000]],korea:[5,130],vietnam:[178,1450],trend:[[0,250],[180,1200]],arrow:'up',r1:{x:'tea production',y:'tea consumption per person',xKeys:['production','produce','produced','grow','grown']},r3:'The more tea the country produces, the more tea people drink.'},
+    mealtime:{title:"국가별 하루 평균 식사 시간과 연간 1인당 차 소비량 비교",x:[40,130],xt:[40,50,60,70,80,90,100,110,120,130],xlabel:'하루 평균 식사 <span class="redbox">시간</span>(분)',xicon:IC.stop,scatter:[[60,300],[62,250],[65,350],[65,200],[68,280],[70,400],[70,250],[72,700],[75,1400],[78,800],[80,1000],[80,700],[82,900],[85,1100],[88,950],[90,1200],[95,950],[100,1200],[105,1300],[110,1300]],korea:[45,30],vietnam:[122,1550],trend:[[50,0],[115,1500]],arrow:'up',r1:{x:'average mealtime',y:'tea consumption per person',xKeys:['meal','mealtime','eating','time','minutes']},r3:'The longer the mealtime is, the more tea people drink.'},
+    teaprice:{title:"국가별 차 100g당 가격 vs 연간 1인당 차 소비량 비교",x:[0,8000],xt:[0,1000,2000,3000,4000,5000,6000,7000,8000],xlabel:'100g당 차 <span class="redbox">가격</span> (원)',xicon:IC.price,scatter:[[1000,1000],[2000,1250],[2500,1200],[3000,1100],[3500,1350],[4000,800],[4000,1300],[4500,700],[5000,950],[5500,600],[6000,350],[6500,400],[7000,300],[7500,250]],korea:[5500,150],vietnam:[1000,1500],trend:[[0,1400],[8000,100]],arrow:'down',r1:{x:'tea price',y:'tea consumption per person',xKeys:['price','cost','won','money','expensive']},r3:'The cheaper the tea is, the more tea people drink.'},
+    teashops:{title:"국가별 전통차 매장 개수와 연간 1인당 차 소비량 비교",x:[0,140000],xt:[0,20000,40000,60000,80000,100000,120000,140000],xlabel:'전통차 <span class="redbox">매장 개수</span> (개)',xicon:IC.shop,scatter:[[10000,400],[12000,700],[15000,500],[18000,900],[20000,600],[25000,800],[30000,1000],[35000,700],[40000,950],[55000,900],[75000,1000],[90000,1180]],korea:[3000,150],vietnam:[140000,1500],trend:[[0,150],[140000,1550]],arrow:'up',r1:{x:'the number of tea shops',y:'tea consumption per person',xKeys:['shop','shops','store','stores','number']},r3:'The more tea shops there are, the more tea people drink.'}
+  };
+
+  function starPts(cx,cy,r){let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.42:r;p+=(cx+rr*Math.cos(a)).toFixed(1)+','+(cy+rr*Math.sin(a)).toFixed(1)+' ';}return p.trim();}
+  function koreaFlag(cx,cy,r){const R=r*0.55,r2=r*0.27;return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#cfd6e2" stroke-width="1"/><g transform="rotate(-33 ${cx} ${cy})"><path d="M${cx} ${cy-R} A${R} ${R} 0 0 1 ${cx} ${cy+R} A${r2} ${r2} 0 0 1 ${cx} ${cy} A${r2} ${r2} 0 0 0 ${cx} ${cy-R} Z" fill="#cd2e3a"/><path d="M${cx} ${cy-R} A${R} ${R} 0 0 0 ${cx} ${cy+R} A${r2} ${r2} 0 0 0 ${cx} ${cy} A${r2} ${r2} 0 0 1 ${cx} ${cy-R} Z" fill="#0047a0"/></g>`;}
+  function vietFlag(cx,cy,r){return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#da251d"/><polygon points="${starPts(cx,cy,r*0.62)}" fill="#ff0"/>`;}
+  function highlight(px,py,who){const color=who==='ko'?'#2f6bff':'#e8503a',flag=who==='ko'?koreaFlag(px-15,py,13):vietFlag(px-15,py,13);return `<circle cx="${px-8}" cy="${py}" r="24" fill="rgba(255,255,255,0.6)" stroke="#e8503a" stroke-width="4"/>`+flag+`<polygon points="${starPts(px+3,py,9)}" fill="${color}" stroke="#fff" stroke-width="1"/>`;}
+  function greenArrow(ax,ay,bx,by){
+    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,pxv=-uy,pyv=ux;
+    const bEx=bx-ux*26,bEy=by-uy*26,tipx=bx,tipy=by,b1x=bEx+pxv*20,b1y=bEy+pyv*20,b2x=bEx-pxv*20,b2y=bEy-pyv*20;
+    return `<line class="earrow-body" x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" data-x2="${bEx.toFixed(1)}" data-y2="${bEy.toFixed(1)}" stroke="#46d17f" stroke-width="15" stroke-linecap="round"/><polygon class="earrow-head" points="${tipx.toFixed(1)},${tipy.toFixed(1)} ${b1x.toFixed(1)},${b1y.toFixed(1)} ${b2x.toFixed(1)},${b2y.toFixed(1)}" fill="#46d17f"/>`;
+  }
+  function drawEPlot(c){
+    const xmin=c.x[0],xmax=c.x[1],ymin=0,ymax=1600,X0=58,X1=450,Y0=290,Y1=26;
+    const sx=v=>X0+(X1-X0)*(v-xmin)/(xmax-xmin),sy=v=>Y0-(Y0-Y1)*(v-ymin)/(ymax-ymin);
+    let s=`<rect x="${X0-9}" y="${Y1-4}" width="13" height="${Y0-Y1+8}" rx="6" fill="#aee36f" opacity="0.5"/><rect x="${X0}" y="${Y0-2}" width="${X1-X0}" height="13" rx="6" fill="#ffe14d" opacity="0.6"/>`;
+    for(let v=ymin;v<=ymax;v+=200){const y=sy(v);if(v>ymin)s+=`<line x1="${X0}" y1="${y}" x2="${X1}" y2="${y}" stroke="#eef0f4"/>`;s+=`<text x="${X0-10}" y="${y+4}" text-anchor="end" font-size="11.5" fill="#9aa3b5">${v}</text>`;}
+    c.xt.forEach(v=>{const x=sx(v);if(v>xmin)s+=`<line x1="${x}" y1="${Y0}" x2="${x}" y2="${Y1}" stroke="#f3f5f9"/>`;s+=`<text x="${x}" y="${Y0+22}" text-anchor="middle" font-size="10.5" fill="#9aa3b5">${v.toLocaleString()}</text>`;});
+    s+=`<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" stroke="#333" stroke-width="1.5"/><line x1="${X0}" y1="${Y0}" x2="${X0}" y2="${Y1}" stroke="#333" stroke-width="1.5"/>`;
+    c.scatter.forEach(p=>{s+=`<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="4.5" fill="#6b6f78" opacity="0.85"/>`;});
+    const ax=sx(c.trend[0][0]),ay=sy(c.trend[0][1]),bx=sx(c.trend[1][0]),by=sy(c.trend[1][1]);
+    s+=`<path class="etrend" d="M ${ax} ${ay} L ${ax} ${ay}" fill="none" stroke="#8a8f99" stroke-width="2.5" stroke-linecap="round"/>`;
+    s+=greenArrow(ax,ay,bx,by);
+    s+=highlight(sx(c.korea[0]),sy(c.korea[1]),'ko');
+    s+=highlight(sx(c.vietnam[0]),sy(c.vietnam[1]),'vn');
+    const svg=$('eplot');svg.innerHTML=s;
+    const line=svg.querySelector('.etrend'),arrow=svg.querySelector('.earrow-body');
+    const aex=parseFloat(arrow.getAttribute('data-x2')),aey=parseFloat(arrow.getAttribute('data-y2'));
+    const t0=performance.now(),dur=1400;
+    (function step(now){const pr=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-pr,3);
+      line.setAttribute('d',`M ${ax} ${ay} L ${ax+(bx-ax)*e} ${ay+(by-ay)*e}`);
+      arrow.setAttribute('x2',ax+(aex-ax)*e);arrow.setAttribute('y2',ay+(aey-ay)*e);
+      if(pr<1)requestAnimationFrame(step);})(performance.now());
+  }
+  function renderEGraph(key){const c=ECFG[key];$('egraph').innerHTML=`<div class="kgraph-title">${c.title}</div><div class="elegend"><span><i class="lg-star" style="color:#2f6bff">★</i> 대한민국</span><span><i class="lg-star" style="color:#e8503a">★</i> 베트남</span><span><i class="lg-dot"></i> 기타 국가</span></div><div class="kgraph-body"><div class="yaxis-col"><span class="yicon">${TEACUP}</span><div class="ylabel-wrap"><span class="ytext">연간 1인당 <span class="redbox">차</span> 소비량 (g)</span></div></div><div class="plot-col"><svg class="kplot" id="eplot" viewBox="0 0 470 325" xmlns="http://www.w3.org/2000/svg"></svg></div></div><div class="xlabel">${c.xlabel} ${c.xicon}</div>`;drawEPlot(c);}
+
+  let currentEKey=null;
+  document.querySelectorAll('.explore-btn[data-explore]').forEach(b=>{b.addEventListener('click',()=>{document.querySelectorAll('.explore-btn').forEach(x=>x.classList.toggle('active',x===b));currentEKey=b.dataset.explore;renderEGraph(currentEKey);$('panel-e').classList.add('show');$('rolePanel').classList.remove('show');$('rolePanel').innerHTML='';document.querySelectorAll('.role-btn').forEach(x=>x.classList.remove('active'));});});
+
+  /* ===== Role 힌트 카드 ===== */
+  const ROLE={
+    1:{title:'Role 1. 그래프 소개하기',q:'What do the yellow and green lines show?'},
+    2:{title:'Role 2. 그래프 추세 설명하기',q:'Does the line go up or down?'},
+    3:{title:'Role 3. 그래프 분석 가설 문장 만들기',q:'What does the graph tell us?'},
+    4:{title:'Role 4. 우리 조 생각',q:'What do you think about the data result?'}
+  };
+  function exampleHTML(n,key){
+    const B='<span class="bl">&nbsp;&nbsp;</span>';
+    const OV={
+      mealtime:{3:`ex) The ${B} the mealtime is, the ${B} tea people drink.`,4:`ex) We think that Vietnamese drink a lot of tea because they ${B}.`},
+      teaprice:{3:`ex) The ${B} the tea ${B} is, the ${B} tea people drink.`},
+      teashops:{3:`ex) The ${B} the tea ${B} is, the ${B} tea people drink.`,4:`ex) We think that Vietnamese drink a lot of tea because the tea shop is ${B}.`}
+    };
+    if(OV[key]&&OV[key][n])return OV[key][n];
+    if(n===1)return 'ex) This graph shows <span class="bl-y">&nbsp;&nbsp;&nbsp;&nbsp;</span> and <span class="bl-g">&nbsp;&nbsp;&nbsp;&nbsp;</span>.';
+    if(n===2)return 'ex) The line goes <span class="bl">&nbsp;&nbsp;&nbsp;&nbsp;</span>.';
+    if(n===3)return `ex) The ${B} tea the country ${B}, the ${B} tea people drink.`;
+    return 'ex) We think that they drink a lot of tea because it is <span class="bl">&nbsp;&nbsp;&nbsp;&nbsp;</span>.';
+  }
+  function roleCardHTML(n){const m=ROLE[n];return `<div class="role-card"><div class="role-title-bar">${m.title}</div><div class="role-qrow"><div class="role-q-badge">?</div><div class="role-q-card">${m.q}</div><a class="dict" href="https://en.dict.naver.com/#/main" target="_blank" rel="noopener noreferrer">${DICT_SVG}사전찾기</a></div><button class="hint-btn" id="hintBtn">💡 힌트 보기</button><div class="role-ex" id="roleEx" style="display:none">${exampleHTML(n,currentEKey)}</div></div>`;}
+  function openRole(n){if(!currentEKey)return;document.querySelectorAll('.role-btn').forEach((x,i)=>x.classList.toggle('active',i===n-1));const rp=$('rolePanel');rp.classList.add('show');rp.innerHTML=roleCardHTML(n);const hb=$('hintBtn'),ex=$('roleEx');hb.onclick=()=>{const show=ex.style.display==='none';ex.style.display=show?'block':'none';hb.textContent=show?'💡 힌트 숨기기':'💡 힌트 보기';};rp.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  document.querySelectorAll('.role-btn').forEach((b,i)=>{b.addEventListener('click',()=>openRole(i+1));});
+
+  /* ===== 링크 연결 & 조별 버튼 생성 ===== */
+  ['journal-ko','journal-vn','journal-ee','journal-pf','modalJournal'].forEach(id=>{const el=$(id);if(el)el.href=LINKS.journal;});
+  (function(){const eg=$('eeGroups');if(eg){let h='';for(let i=1;i<=6;i++){h+=`<a class="group-btn" href="${GROUPS[i]}" target="_blank" rel="noopener noreferrer">${i}조<small>샌드박스</small></a>`;}eg.innerHTML=h;}})();
+  (function(){const pm=$('pfMap');if(pm){let h='';for(let i=1;i<=6;i++){const t=i%6+1;h+=`<div class="pf-row"><span class="pf-from">${i}조</span><span class="pf-arrow">→</span><a class="group-btn pf-to" href="${GROUPS[t]}" target="_blank" rel="noopener noreferrer">${t}조 샌드박스</a></div>`;}pm.innerHTML=h;}})();
+  document.querySelectorAll('.pfc-check').forEach(b=>{b.onclick=()=>{b.classList.toggle('checked');b.textContent=b.classList.contains('checked')?'✓':'';};});
+
+  /* 사이드바 단계 전환 */
+  const STAGE={D:'stage-D',E1:'stage-E',E2:'stage-E2',P:'stage-P'};
+  document.querySelectorAll('.step').forEach(step=>{step.addEventListener('click',()=>{document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));step.classList.add('active');document.querySelectorAll('.stage').forEach(s=>s.style.display='none');$(STAGE[step.dataset.step]).style.display='block';window.scrollTo({top:0,behavior:'smooth'});});});
+</script>
